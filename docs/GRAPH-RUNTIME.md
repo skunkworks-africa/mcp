@@ -6,7 +6,7 @@ Other provider tools remain explicitly unavailable. There is no write tool. The 
 
 ## Authentication and private configuration
 
-The resource API is single-tenant and requires a v2 token for its application-ID audience, delegated `access_as_user` scope and assigned `M365.Read` role. Tokens must also contain the expected `tid` and a valid `oid`. A Graph access token is not an MCP token. App-only callers cannot bypass the delegated-scope requirement.
+The resource API uses one tenant-specific MCP issuer and requires a v2 token for its application-ID audience, delegated `access_as_user` scope and assigned `M365.Read` role. Tokens must also contain the expected `tid` and a valid `oid`. A Graph access token is not an MCP token. App-only callers cannot bypass the delegated-scope requirement. Customer-tenant access is separately governed by the caller grant and Graph consent; it is not a tenant merge.
 
 Use the variables in `.env.example`. `MCP_OAUTH_SCOPE` advertises the full `api://<API_CLIENT_ID>/access_as_user` scope for Entra authorization; `MCP_REQUIRED_SCOPE` checks the bare value in the token's `scp` claim. The issuer and signing-key endpoint must exactly match `MCP_ENTRA_TENANT_ID`.
 
@@ -17,6 +17,8 @@ For Entra users, prefer stable object-ID grants instead of pairwise token subjec
   {
     "issuer": "https://login.microsoftonline.com/<HOME_TENANT_GUID>/v2.0",
     "objectId": "<APPROVED_USER_OBJECT_GUID>",
+    "status": "active",
+    "operations": ["users.list", "users.get", "licenses.capacity", "service.health"],
     "tenants": [{ "id": "<CONSENTED_TENANT_GUID>", "name": "Approved tenant" }]
   }
 ]

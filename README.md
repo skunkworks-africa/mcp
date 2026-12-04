@@ -50,15 +50,15 @@ The prototype binds to `http://127.0.0.1:3000/mcp`, validates a JWT bearer token
 | `policies_list` | `connector_unavailable` |
 | `applications_list` | `connector_unavailable` |
 
-Graph remains disabled by default. [Configure the Graph runtime](docs/GRAPH-RUNTIME.md) with a separate consented application, an assigned reader role and explicit per-caller tenant grants. Partner Center, billing, policies, applications and distributor connectors remain unavailable. All tools are read-only.
+Local development keeps Graph disabled by default. The managed deployment enables only the fixed Graph read operations for explicitly approved tenant grants, with per-grant operation scope and optional expiry. [Configure the Graph runtime](docs/GRAPH-RUNTIME.md) with a separate consented application and an assigned reader role. Partner Center, billing, policies, applications and distributor connectors remain unavailable. All tools are read-only.
 
 ## Entra authentication and remote deployment
 
 See the [Entra identity and OAuth setup guide](docs/AUTHENTICATION.md), [Graph runtime and deployment configuration](docs/GRAPH-RUNTIME.md) and [remote deployment runbook](docs/DEPLOYMENT.md). Graph mode validates token signature, home tenant, v2 audience, expiration, delegated scope, reader role and explicit customer-tenant grants. Registration and hosting are operator-managed. Never paste private tenant IDs or credentials in public issues or GitHub source.
 
-## Connecting to ChatGPT (future remote deployment)
+## Connecting to ChatGPT
 
-ChatGPT on the web supports custom MCP servers through **Plugins → + → Add custom MCP server**, subject to plan and workspace permissions. Enter the **actual HTTPS MCP endpoint** provided by the hosted runtime, configure the appropriate OAuth security, review tool scopes and install the plugin. The project website URL is **not** an MCP endpoint; the local prototype is **not** ready for remote connection.
+ChatGPT on the web supports custom MCP servers through **Plugins → + → Add custom MCP server**, subject to plan and workspace permissions. Enter the **actual HTTPS MCP endpoint** supplied by the operator, configure the appropriate OAuth security, review tool scopes and install the plugin. The project website URL is **not** an MCP endpoint. The hosted runtime is protected and read-only; a source checkout alone does not provision a service.
 
 Official instructions: [Connecting custom MCP servers in ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
 

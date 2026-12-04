@@ -1,7 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
-  authorizedTenants, readTenant, tenantIdSchema, TenantAccessDenied,
+  authorizedTenants, readTenant, tenantIdSchema, TenantAccessDenied, readOperations,
   type Principal, type Grants, type Adapter, type Operation, type ReadOptions
 } from './domain.js';
 
@@ -18,12 +18,14 @@ export function makeServer(principal: Principal, grants: Grants, adapter: Adapte
     idempotentHint: true, openWorldHint: true
   };
   server.registerTool('tenants_list_authorized', {
-    description: "List tenant IDs from this identity's local access registry. Not Microsoft customer discovery.",
+    description: "List active tenant grants from this identity's local access registry, including permitted read operations and expiry. Not Microsoft customer discovery.",
     inputSchema: z.object({}).strict(), annotations, ...security
   }, async () => result({
     source: 'local_access_registry',
     liveData: false,
-    tenants: authorizedTenants(principal, grants)
+    tenants: authorizedTenants(principal, grants).map(({ id, name, operations, expiresAt }) => ({
+      id, name, operations: operations ?? readOperations, ...(expiresAt ? { expiresAt } : {})
+    }))
   }));
 
   const operations: Operation[] = [

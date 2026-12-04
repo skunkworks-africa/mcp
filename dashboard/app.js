@@ -1,11 +1,14 @@
 import { PublicClientApplication } from '@azure/msal-browser';
 
 const $ = id => document.getElementById(id);
-let client, account, settings;
+let client, account, settings, refreshSequence = 0, activeController;
 function notice(message, error = false) { $('notice').textContent = message; $('notice').className = `notice${error ? ' error' : ''}`; }
-function rows(container, items, label, value) {
+function panelState(id, message, error = false) {
+  const element = $(id); element.textContent = message; element.className = `small${error ? ' error-text' : ''}`;
+}
+function rows(container, items, label, value, empty = 'No records returned.') {
   container.replaceChildren();
-  if (!items?.length) { const p = document.createElement('p'); p.className = 'small'; p.textContent = 'No results available.'; container.append(p); return; }
+  if (!items?.length) { const p = document.createElement('p'); p.className = 'small'; p.textContent = empty; container.append(p); return; }
   const list = document.createElement('ul');
   for (const item of items) {
     const row = document.createElement('li'); row.className = 'row';
@@ -19,30 +22,43 @@ async function token() {
   try { return (await client.acquireTokenSilent({ account, scopes: [settings.scope] })).accessToken; }
   catch { return (await client.acquireTokenPopup({ account, scopes: [settings.scope], redirectUri: settings.redirectUri })).accessToken; }
 }
-async function get(path) {
-  const response = await fetch(path, { headers: { Authorization: `Bearer ${await token()}` }, cache: 'no-store' });
+async function get(path, signal) {
+  const response = await fetch(path, { headers: { Authorization: `Bearer ${await token()}` }, cache: 'no-store', signal });
   if (!response.ok) throw new Error(response.status === 403 ? 'Your account is not approved for this dashboard.' : 'The dashboard could not load this data.');
   return response.json();
 }
 async function refresh() {
   const id = $('tenant').value;
   if (!id) return;
-  $('refresh').disabled = true; notice('Loading live Microsoft 365 data…');
+  const sequence = ++refreshSequence;
+  activeController?.abort(); activeController = new AbortController();
+  $('refresh').disabled = true; notice(`Loading live data for ${$('tenant').selectedOptions[0]?.textContent || 'the selected tenant'}…`);
+  panelState('services-state', 'Loading service health…'); panelState('licences-state', 'Loading licence capacity…');
+  $('services').replaceChildren(); $('licences').replaceChildren();
   try {
-    const data = await get(`/dashboard/api/tenant/${encodeURIComponent(id)}/summary`);
-    rows($('services'), data.health?.status === 'ok' ? data.health.items : [], x => x.service || x.id || 'Service', x => x.status || 'Unknown');
+    const data = await get(`/dashboard/api/tenant/${encodeURIComponent(id)}/summary`, activeController.signal);
+    if (sequence !== refreshSequence || id !== $('tenant').value) return;
+    const healthOk = data.health?.status === 'ok';
+    const licencesOk = data.licences?.status === 'ok';
+    panelState('services-state', healthOk ? 'Live provider data' : 'Service health is currently unavailable.', !healthOk);
+    panelState('licences-state', licencesOk ? 'Live provider data' : 'Licence data is currently unavailable.', !licencesOk);
+    rows($('services'), healthOk ? data.health.items : [], x => x.service || x.id || 'Service', x => x.status || 'Unknown', 'No service-health records returned.');
     const licences = data.licences?.status === 'ok' ? data.licences.items : [];
     rows($('licences'), licences, x => x.skuPartNumber || 'SKU', x => {
       const suspended = Number(x.prepaidUnits?.suspended ?? 0);
       return `${x.consumedUnits ?? '—'} assigned · ${x.prepaidUnits?.enabled ?? '—'} enabled${suspended ? ` · ${suspended} suspended` : ''}${x.capabilityStatus && x.capabilityStatus !== 'Enabled' ? ` · ${x.capabilityStatus}` : ''}`;
     });
-    $('updated').textContent = `Last refreshed ${new Date().toLocaleString()}`;
+    $('updated').textContent = `Provider snapshot: ${data.health?.fetchedAt || data.licences?.fetchedAt || 'time unavailable'}`;
     const suspendedSkus = licences.filter(x => Number(x.prepaidUnits?.suspended ?? 0) > 0 || x.capabilityStatus === 'Suspended').length;
     notice(suspendedSkus ? `Live read complete. ${suspendedSkus} licence SKU${suspendedSkus === 1 ? ' is' : 's are'} suspended.` :
-      data.health?.status === 'ok' || data.licences?.status === 'ok' ? 'Live read complete.' : 'Microsoft 365 data is not available for this tenant.',
-      suspendedSkus > 0 || !(data.health?.status === 'ok' || data.licences?.status === 'ok'));
-  } catch (error) { notice(error.message, true); }
-  finally { $('refresh').disabled = false; }
+      healthOk && licencesOk ? 'Live read complete.' : 'Some provider data is unavailable; no empty result is implied.',
+      suspendedSkus > 0 || !(healthOk && licencesOk));
+  } catch (error) {
+    if (error.name !== 'AbortError' && sequence === refreshSequence) {
+      panelState('services-state', 'Could not load service health.', true); panelState('licences-state', 'Could not load licence capacity.', true);
+      notice(error.message, true);
+    }
+  } finally { if (sequence === refreshSequence) $('refresh').disabled = false; }
 }
 async function signIn() {
   $('signin').disabled = true;
@@ -77,7 +93,7 @@ async function main() {
     $('tenant').addEventListener('change', refresh);
     $('signout').addEventListener('click', async () => {
       try { await client.logoutPopup({ account, postLogoutRedirectUri: settings.redirectUri }); }
-      finally { account = undefined; $('workspace').hidden = true; $('signout').hidden = true; $('entry').hidden = false; notice('Signed out.'); }
+      finally { refreshSequence++; activeController?.abort(); account = undefined; $('services').replaceChildren(); $('licences').replaceChildren(); $('workspace').hidden = true; $('signout').hidden = true; $('entry').hidden = false; notice('Signed out.'); }
     });
   } catch (error) { console.error('Dashboard setup failed', error); notice('Dashboard setup could not load.', true); }
 }

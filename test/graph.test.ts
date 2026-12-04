@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPair, SignJWT } from 'jose';
 import { GraphReadAdapter, GraphReadError, graphTokenProvider } from '../src/graph.js';
 import { authConfig, jwtVerifier } from '../src/auth.js';
-import { authorizedTenants, grantsSchema } from '../src/domain.js';
+import { authorizedTenants, grantsSchema, UnavailableAdapter } from '../src/domain.js';
 import { makeHttpApplication } from '../src/http.js';
 import { protectedResourceMetadata, remoteConfig } from '../src/remote.js';
 
@@ -21,6 +21,16 @@ test('Entra object-ID grants survive pairwise subjects but require the exact iss
   assert.equal(authorizedTenants({ issuer, subject: user }, grants).length, 0);
   assert.equal(authorizedTenants({ ...principal, issuer: 'https://other.invalid/' }, grants).length, 0);
   assert.throws(() => grantsSchema.parse([{ ...principal, tenants: [] }]));
+});
+
+test('tenant grants support expiry and operation scope without breaking legacy entries', () => {
+  const scoped = grantsSchema.parse([{ issuer, objectId: user, tenants: [
+    { id: tenant, name: 'Current', operations: ['users.list'], expiresAt: '2099-01-01T00:00:00Z' },
+    { id: other, name: 'Expired', expiresAt: '2020-01-01T00:00:00Z' }
+  ] }]);
+  assert.deepEqual(authorizedTenants(principal, scoped).map(t => t.id), [tenant]);
+  const legacy = authorizedTenants(principal, grants)[0];
+  assert.equal(!legacy?.operations || legacy.operations.includes('users.list'), true);
 });
 
 test('Graph allowlist is enforced before credential acquisition and network access', async () => {
@@ -122,6 +132,17 @@ test('HTTP denies unregistered caller, oversized body and excessive authenticate
   const app = makeHttpApplication(async () => principal, grants, adapter, undefined, { rateLimit: 1 });
   assert.equal((await app(rpc({ large: 'x'.repeat(66_000) }))).status, 413);
   assert.equal((await app(rpc({}))).status, 429);
+});
+
+test('HTTP audit records authentication and authorization decisions without token material', async () => {
+  const audits: Record<string, unknown>[] = [];
+  const app = makeHttpApplication(async () => principal, grants, new UnavailableAdapter(), undefined, { audit: event => audits.push(event) });
+  assert.equal((await app(new Request('http://localhost/mcp', { method: 'POST' }))).status, 401);
+  const denied = makeHttpApplication(async () => ({ ...principal, objectId: other }), grants, new UnavailableAdapter(), undefined, { audit: event => audits.push(event) });
+  assert.equal((await denied(rpc({}))).status, 403);
+  assert.equal(audits.some(event => event.outcome === 'authentication_denied' && event.httpStatus === 401), true);
+  assert.equal(audits.some(event => event.outcome === 'access_denied' && event.httpStatus === 403), true);
+  assert.equal(JSON.stringify(audits).includes('Bearer'), false);
 });
 
 test('Entra discovery advertises full resource scope while token verifier checks bare scp', () => {
