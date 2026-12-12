@@ -1,3 +1,4 @@
+import type { DataverseProbe } from './dataverse.js';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { createHash, randomUUID } from 'node:crypto';
 import { authenticate, type VerifyToken } from './auth.js';
@@ -5,7 +6,7 @@ import { authorizedTenants, readTenant, tenantIdSchema, type Grants, type Adapte
 import { makeServer } from './mcp.js';
 import { authenticationChallenge, protectedResourceMetadata, type RemoteConfig } from './remote.js';
 
-export interface HttpOptions { graphConfigured?: boolean; audit?: (event: Record<string, unknown>) => void; rateLimit?: number }
+export interface HttpOptions { dataverse?: DataverseProbe; graphConfigured?: boolean; audit?: (event: Record<string, unknown>) => void; rateLimit?: number }
 export function makeHttpApplication(verify: VerifyToken, grants: Grants, adapter: Adapter, remote?: RemoteConfig, options: HttpOptions = {}) {
   const windows = new Map<string, { count: number; expires: number }>();
   const audit = (event: Record<string, unknown>) => {
@@ -29,9 +30,10 @@ export function makeHttpApplication(verify: VerifyToken, grants: Grants, adapter
         headers: { 'Cache-Control': 'no-store' }
       });
     }
+    const dataverseReadiness = /^\/dashboard\/api\/tenant\/([^/]+)\/dataverse-readiness$/.exec(url.pathname);
     const dashboardTenants = url.pathname === '/dashboard/api/tenants';
     const dashboardSummary = /^\/dashboard\/api\/tenant\/([^/]+)\/summary$/.exec(url.pathname);
-    if (url.pathname !== '/mcp' && !dashboardTenants && !dashboardSummary) {
+    if (url.pathname !== '/mcp' && !dashboardTenants && !dashboardSummary && !dataverseReadiness) {
       audit({ ...auditBase, outcome: 'not_found', httpStatus: 404 });
       return new Response('Not found', { status: 404 });
     }
@@ -44,7 +46,7 @@ export function makeHttpApplication(verify: VerifyToken, grants: Grants, adapter
       });
     }
     const principalHash = createHash('sha256').update(principal.issuer + '\0' + (principal.objectId ?? principal.subject)).digest('hex');
-    if (request.method !== (dashboardTenants || dashboardSummary ? 'GET' : 'POST')) {
+    if (request.method !== (dashboardTenants || dashboardSummary || dataverseReadiness ? 'GET' : 'POST')) {
       audit({ ...auditBase, principalHash, outcome: 'method_denied', httpStatus: 405 });
       return new Response('Method not allowed', { status: 405, headers: { 'X-Request-ID': requestId } });
     }
@@ -66,6 +68,21 @@ export function makeHttpApplication(verify: VerifyToken, grants: Grants, adapter
     if (++window.count > (options.rateLimit ?? 60)) {
       audit({ ...auditBase, principalHash, outcome: 'rate_limited', httpStatus: 429 });
       return new Response('Too many requests', { status: 429, headers: { 'Retry-After': '60', 'X-Request-ID': requestId } });
+    }
+    if (dataverseReadiness) {
+      const tenant = tenantIdSchema.safeParse(dataverseReadiness[1]);
+      if (!tenant.success || !options.dataverse || !principal.objectId || !options.dataverse.config.probeObjectIds.some(id => id.toLowerCase() === principal.objectId!.toLowerCase()) || options.dataverse.config.tenantId.toLowerCase() !== tenant.data.toLowerCase() ||
+          !authorizedTenants(principal, grants).some(t => t.id.toLowerCase() === tenant.data.toLowerCase())) {
+        return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store', 'X-Request-ID': requestId } });
+      }
+      try {
+        const result = await options.dataverse.check();
+        audit({ ...auditBase, principalHash, operation: 'dataverse.readiness', outcome: 'success', httpStatus: 200 });
+        return Response.json(result, { headers: { 'Cache-Control': 'no-store', 'X-Request-ID': requestId } });
+      } catch {
+        audit({ ...auditBase, principalHash, operation: 'dataverse.readiness', outcome: 'provider_error', httpStatus: 503 });
+        return Response.json({ status: 'unavailable', liveData: false }, { status: 503, headers: { 'Cache-Control': 'no-store', 'X-Request-ID': requestId } });
+      }
     }
     if (dashboardTenants || dashboardSummary) {
       const headers = { 'Cache-Control': 'no-store', 'Content-Type': 'application/json; charset=utf-8' };
