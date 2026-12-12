@@ -8,7 +8,7 @@ COPY dashboard ./dashboard
 COPY scripts/build-dashboard.mjs ./scripts/build-dashboard.mjs
 # Keep the generated public learning site reproducible in CI images.
 COPY scripts/build-site.mjs ./scripts/build-site.mjs
-COPY site.css site.js ./
+COPY site.css site.js capabilities.json ./
 RUN npm run build && npm prune --omit=dev --ignore-scripts
 
 FROM node:24-bookworm-slim
