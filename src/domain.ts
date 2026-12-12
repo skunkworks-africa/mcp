@@ -10,9 +10,15 @@ export const readOperations = operationSchema.options;
 const tenantGrantSchema = z.object({
   id: tenantIdSchema,
   name: z.string().min(1),
-  status: z.enum(['active', 'suspended']).optional(),
+  status: z.enum(['active', 'suspended', 'revoked']).optional(),
   operations: z.array(operationSchema).min(1).max(readOperations.length).optional(),
-  expiresAt: z.iso.datetime({ offset: true }).optional()
+  expiresAt: z.iso.datetime({ offset: true }).optional(),
+  consent: z.object({
+    consentId: z.uuid(), termsVersion: z.string().min(1).max(64),
+    grantedAt: z.iso.datetime({ offset: true }),
+    expiresAt: z.iso.datetime({ offset: true }).optional(),
+    revokedAt: z.iso.datetime({ offset: true }).optional()
+  }).strict().optional()
 }).strict();
 export const grantsSchema = z.array(z.object({
   issuer: z.url(),
@@ -47,6 +53,7 @@ export function authorizedTenants(principal: Principal, grants: Grants) {
       : g.subject === principal.subject))
     .flatMap(g => g.tenants)
     .filter(t => (t.status ?? 'active') === 'active' && (!t.expiresAt || Date.parse(t.expiresAt) > Date.now()))
+    .filter(t => !t.consent || (!t.consent.revokedAt && (!t.consent.expiresAt || Date.parse(t.consent.expiresAt) > Date.now())))
     .filter((t, i, all) => all.findIndex(x => x.id.toLowerCase() === t.id.toLowerCase()) === i);
 }
 

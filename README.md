@@ -1,4 +1,6 @@
-# Skunkworks 365 MCP
+# Skunkworks Microsoft Cloud MCP
+
+The umbrella product contains separately governed **Microsoft 365** and **Azure** capability packs. The package and repository identifiers remain unchanged for compatibility. See the machine-readable [capability registry](capabilities.json) for `available`, `preview`, `proposed` and `excluded` functions.
 
 [![Public developer preview](https://img.shields.io/badge/status-developer_preview-146a67)](https://365-mcp.skunkworks.africa/) [![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 

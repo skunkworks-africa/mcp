@@ -6,7 +6,7 @@ import {
 } from './domain.js';
 
 export function makeServer(principal: Principal, grants: Grants, adapter: Adapter, requiredScope?: string) {
-  const server = new McpServer({ name: 'skunkworks-365-mcp', version: '0.3.0' });
+  const server = new McpServer({ name: 'skunkworks-microsoft-cloud-mcp', version: '0.4.0' });
   const result = (value: unknown, isError = false) => ({
     content: [{ type: 'text' as const, text: JSON.stringify(value) }], isError
   });
