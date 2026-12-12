@@ -1,50 +1,47 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
-test('root and docs pages stay identical for GitHub Pages sources',()=>assert.equal(read('index.html'),read('docs/index.html')));
-test('root and docs brand bundles are identical',()=>{
-  for(const path of ['styles.css','adaptive-shell.css','theme-init.js','site.js','mcp.css','mcp-site.js','assets/skunkworks-global-footer.css','assets/skunkworks-global-footer.js']) {
-    assert.equal(read(path),read('docs/'+path),path);
-  }
-});
-test('inherits black/white adaptive contract from canonical corporate styles',()=>{
-  const css=read('styles.css'),shell=read('adaptive-shell.css');
-  for(const token of ['--bg:#fff','--fg:#000','--bg:#000','--fg:#fff']) assert.ok(css.includes(token),token);
-  assert.ok(shell.includes('--shell-bg:#000000'));
-  assert.ok(shell.includes('--shell-bg:#ffffff'));
-  assert.ok(read('index.html').includes('href="/adaptive-shell.css"'));
-  assert.ok(read('index.html').includes('href="/styles.css"'));
-});
-test('brand navigation matches corporate ordering and shared global footer',()=>{
-  const page=read('index.html');
-  const nav=page.match(/<nav class="desktop-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1]||'';
-  const names=[...nav.matchAll(/>(Solutions|Services|Academy|Skunkworks)<\/a>/g)].map(m=>m[1]);
-  assert.deepEqual(names,['Solutions','Services','Academy','Skunkworks']);
-  assert.ok(page.includes('https://www.skunkworks.africa/'));
-  assert.ok(page.includes('https://store.skunkworks.africa/'));
-  assert.ok(page.includes('data-skunkworks-footer-mount'));
-  assert.ok(page.includes('skunkworks-global-footer.js'));
-});
-test('functional developer content and download links remain',()=>{
-  const page=read('index.html');
-  for(const name of ['quickstart','chatgpt','downloads','status','security']) assert.ok(page.includes('id="'+name+'"'),name);
-  for(const text of ['npm run build','connector_unavailable','not a remote MCP endpoint','/archive/refs/heads/main.zip']) assert.ok(page.includes(text),text);
+
+const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+
+test('root and docs publishing sources stay identical',()=>{
+  for(const path of ['index.html','site.css','site.js','sitemap.xml']) assert.equal(read(path),read('docs/'+path),path);
 });
 
-test('mobile navigation remains reachable on short screens',()=>{
-  assert.match(read('mcp.css'),/max-height:calc\(100dvh - var\(--header\)\)/);
-  assert.ok(read('mcp.css').includes('overflow-y:auto'));
+test('the canonical Skunkworks design system loads before product styles',()=>{
+  const page=read('index.html');
+  const tokens=page.indexOf('brand.skunkworks.africa/tokens.css');
+  const components=page.indexOf('brand.skunkworks.africa/components.css');
+  const product=page.indexOf('href="/site.css"');
+  assert.ok(tokens>0 && components>tokens && product>components);
+  for(const token of ['var(--sk-bg)','var(--sk-text)','var(--sk-border)','var(--sk-action)']) assert.ok(read('site.css').includes(token),token);
 });
-test('inverted sections have contrasting keyboard focus',()=>{
-  assert.ok(read('mcp.css').includes('.section-band :focus-visible,.cta :focus-visible{outline:3px solid var(--bg)'));
+
+test('the product shell has accessible global navigation and a learning route',()=>{
+  const page=read('index.html');
+  assert.match(page,/aria-label="Primary"/);
+  assert.match(page,/href="\/learn\/"/);
+  assert.match(page,/href="#main"/);
+  assert.match(page,/data-theme-toggle/);
 });
-test('theme picker applies preferences when storage is disabled',()=>{
-  const footer=read('assets/skunkworks-global-footer.js');
-  assert.ok(footer.includes('try{localStorage.setItem('));
-  assert.ok(footer.includes("catch(_){}try{if(location.hostname"));
+
+test('responsive and reduced-motion behavior are present',()=>{
+  const css=read('site.css');
+  assert.match(css,/@media\(max-width:780px\)/);
+  assert.match(css,/@media\(prefers-reduced-motion:reduce\)/);
+  assert.match(css,/overflow:auto/);
 });
-test('page script does not duplicate corporate assistant routing',()=>{
-  assert.ok(read('site.js').includes('data-menu-button'));
-  assert.ok(!read('site.js').includes('routeAssistantQuery'));
+
+test('theme preference remains explicit and optional',()=>{
+  const script=read('site.js');
+  assert.match(script,/localStorage\.getItem\('sk-theme'\)/);
+  assert.match(script,/root\.dataset\.theme/);
+  assert.doesNotMatch(script,/matchMedia/);
+});
+
+test('capability claims distinguish live reads from preview work',()=>{
+  const page=read('index.html');
+  assert.match(page,/Available now/);
+  assert.match(page,/Prototype/);
+  assert.match(page,/No production Azure changes/);
 });

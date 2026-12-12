@@ -9,8 +9,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "build": "tsc && node scripts/build-dashboard.mjs",
-    "test": "npm run build && node --test dist/test/*.test.js",
+    "build": "tsc && node scripts/build-dashboard.mjs && node scripts/build-site.mjs",
+    "test": "npm run build && node --test dist/test/*.test.js test/*.test.mjs",
     "start": "node dist/src/main.js"
   },
   "dependencies": {

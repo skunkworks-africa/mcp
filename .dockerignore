@@ -9,3 +9,6 @@
 !dashboard/**
 !scripts/
 !scripts/build-dashboard.mjs
+!scripts/build-site.mjs
+!site.css
+!site.js
