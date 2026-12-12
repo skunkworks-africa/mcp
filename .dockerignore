@@ -12,3 +12,4 @@
 !scripts/build-site.mjs
 !site.css
 !site.js
+!capabilities.json
