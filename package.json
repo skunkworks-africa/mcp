@@ -1,8 +1,8 @@
 {
   "name": "skunkworks-365-mcp",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "Entra-protected read-only Microsoft Graph MCP server with explicit per-caller tenant grants",
+  "description": "Skunkworks Microsoft Cloud MCP with governed Microsoft 365 and Azure capability packs",
   "license": "MIT",
   "type": "module",
   "engines": {

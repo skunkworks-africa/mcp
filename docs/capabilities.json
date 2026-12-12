@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": "1.0",
+  "product": "Skunkworks Microsoft Cloud MCP",
+  "updatedAt": "2026-12-12",
+  "states": ["available", "preview", "proposed", "excluded"],
+  "packs": [
+    { "id": "microsoft-365", "name": "Microsoft 365 capability pack", "capabilities": [
+      { "id": "m365.users.read", "state": "available", "operations": ["users.list", "users.get"] },
+      { "id": "m365.licenses.capacity.read", "state": "available", "operations": ["licenses.capacity"] },
+      { "id": "m365.service-health.read", "state": "available", "operations": ["service.health"] },
+      { "id": "m365.write", "state": "proposed", "requires": ["dry-run", "explicit-approval", "immutable-audit-id", "rollback-plan"] },
+      { "id": "m365.billing", "state": "excluded", "reason": "No billing or Partner Center connector is present." }
+    ] },
+    { "id": "azure", "name": "Azure capability pack", "capabilities": [
+      { "id": "azure.subscriptions.read", "state": "preview", "operations": ["subscriptions.list"] },
+      { "id": "azure.vm.read", "state": "preview", "operations": ["vm.list", "vm.instanceView", "vm.cpu"] },
+      { "id": "azure.cost.read", "state": "preview", "operations": ["cost.query"] },
+      { "id": "azure.write", "state": "proposed", "requires": ["dry-run", "explicit-approval", "immutable-audit-id", "rollback-plan"] },
+      { "id": "azure.unbounded-administration", "state": "excluded", "reason": "Unbounded or implicit cloud changes are outside the product boundary." }
+    ] }
+  ]
+}

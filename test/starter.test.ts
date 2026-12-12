@@ -15,6 +15,13 @@ test('principal must match both issuer and subject', () => {
   assert.equal(authorizedTenants({ ...principal, issuer: 'https://other.invalid/' }, grants).length, 0);
   assert.equal(authorizedTenants({ ...principal, subject: 'other' }, grants).length, 0);
 });
+test('revoked, expired and consent-revoked grants are denied', () => {
+  const base = { id: tenantId, name: 'TEST ONLY' };
+  const parse = (tenant: unknown) => grantsSchema.parse([{ ...principal, tenants: [tenant] }]);
+  assert.equal(authorizedTenants(principal, parse({ ...base, status: 'revoked' })).length, 0);
+  assert.equal(authorizedTenants(principal, parse({ ...base, expiresAt: '2020-01-01T00:00:00Z' })).length, 0);
+  assert.equal(authorizedTenants(principal, parse({ ...base, consent: { consentId: other, termsVersion: 'v1', grantedAt: '2026-01-01T00:00:00Z', revokedAt: '2026-02-01T00:00:00Z' } })).length, 0);
+});
 test('unauthorized tenant never reaches provider adapter', async () => {
   let calls = 0;
   await assert.rejects(readTenant(principal, grants, other, 'users.list', { async read() { calls++; } }), TenantAccessDenied);
@@ -66,7 +73,7 @@ test('MCP initialization uses SDK', async () => {
   const response = await rpc('initialize', { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
   assert.equal(response.status, 200);
   const body = await rpcBody(response);
-  assert.equal(body.result.serverInfo.name, 'skunkworks-365-mcp');
+  assert.equal(body.result.serverInfo.name, 'skunkworks-microsoft-cloud-mcp');
 });
 test('ten read-only tools, provider reads require tenant ID', async () => {
   const body = await rpcBody(await rpc('tools/list'));

@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "classification": "synthetic-training-data",
+  "tenant": { "displayName": "Contoso Academy Lab", "primaryDomain": "contoso-academy.example.invalid" },
+  "users": [
+    { "displayName": "Amina Operator", "userPrincipalName": "amina.operator@contoso-academy.example.invalid", "department": "Cloud Operations" },
+    { "displayName": "Theo Learner", "userPrincipalName": "theo.learner@contoso-academy.example.invalid", "department": "Academy" }
+  ],
+  "serviceHealth": [{ "id": "SYNTH-001", "status": "serviceDegradation", "service": "Synthetic Exchange Online" }]
+}
