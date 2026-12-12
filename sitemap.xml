@@ -1,1 +1,10 @@
-<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://365-mcp.skunkworks.africa/</loc></url></urlset>
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://365-mcp.skunkworks.africa/</loc></url>
+  <url><loc>https://365-mcp.skunkworks.africa/learn/</loc></url>
+  <url><loc>https://365-mcp.skunkworks.africa/learn/module-01-understand-the-service/</loc></url>
+  <url><loc>https://365-mcp.skunkworks.africa/learn/module-02-authentication-and-access/</loc></url>
+  <url><loc>https://365-mcp.skunkworks.africa/learn/module-03-microsoft-365-read-operations/</loc></url>
+  <url><loc>https://365-mcp.skunkworks.africa/learn/module-04-azure-cloud-manager-preview/</loc></url>
+  <url><loc>https://365-mcp.skunkworks.africa/learn/module-05-operations-and-troubleshooting/</loc></url>
+</urlset>
