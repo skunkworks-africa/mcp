@@ -7,6 +7,7 @@ COPY src ./src
 COPY dashboard ./dashboard
 COPY scripts/build-dashboard.mjs ./scripts/build-dashboard.mjs
 COPY scripts/build-site.mjs ./scripts/build-site.mjs
+COPY site.css site.js ./
 RUN npm run build && npm prune --omit=dev --ignore-scripts
 
 FROM node:24-bookworm-slim
