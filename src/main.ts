@@ -8,6 +8,9 @@ import { makeHttpApplication } from './http.js';
 import { remoteConfig } from './remote.js';
 import { GraphReadAdapter, graphTokenProvider } from './graph.js';
 
+import { dataverseConfig, DataverseProbe, dataverseTokenProvider } from './dataverse.js';
+
+const dvConfig = dataverseConfig(process.env);
 const mode = process.env.MCP_MODE ?? 'local';
 if (mode !== 'local' && mode !== 'remote') throw new Error('MCP_MODE must be local or remote');
 const config = authConfig(process.env);
@@ -30,6 +33,7 @@ if (!Number.isInteger(port) || port < 1024 || port > 65535) {
   throw new Error('PORT must be an integer from 1024 to 65535');
 }
 const fetch = makeHttpApplication(jwtVerifier(config), grants, adapter, remote, {
+  dataverse: dvConfig ? new DataverseProbe(dvConfig, dataverseTokenProvider(dvConfig)) : undefined,
   graphConfigured: graphEnabled, audit: event => console.log(JSON.stringify(event))
 });
 const handler = toNodeHandler({ fetch });
