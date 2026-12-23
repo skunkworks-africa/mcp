@@ -10,6 +10,7 @@ type Principal = { issuer: string; subject: string };
 type AuthContext = Principal & { tenantId: string };
 type HandlerDeps = {
   authenticate: (authorization: string) => Promise<AuthContext | null>;
+  listGrantedSubscriptions?: (principal: Principal, verifiedTenantId: string) => Promise<{ subscriptions: { subscriptionId: string; operations: string[] }[]; incomplete: boolean }>;
   clientForRequest: (context: AuthContext, authorization: string) => Promise<Pick<ArmClient, 'listVirtualMachines' | 'getVirtualMachineStatus' | 'getVirtualMachineCpuMetrics' | 'getSubscriptionCost'>>;
   listGrantedSubscriptions?: (principal: Principal, verifiedTenantId: string) => Promise<{ subscriptions: { subscriptionId: string; operations: string[] }[]; incomplete: boolean }>;
 };
