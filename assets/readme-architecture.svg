@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 420" role="img" aria-labelledby="title desc">
+  <title id="title">Skunkworks Microsoft Cloud MCP architecture</title>
+  <desc id="desc">A caller connects through Entra authentication and tenant grants to bounded Microsoft 365 and Azure capability packs.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#08083d"/><stop offset="1" stop-color="#14146a"/></linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <style>
+      .node{fill:#15154d;stroke:#8e8eff;stroke-width:2}.label{fill:#fff;font:600 20px system-ui,sans-serif}.sub{fill:#b9b9e8;font:14px system-ui,sans-serif}.line{fill:none;stroke:#65e6d1;stroke-width:3;stroke-dasharray:9 10;animation:flow 2.8s linear infinite}.dot{fill:#ffb4a8;filter:url(#glow);animation:pulse 1.8s ease-in-out infinite}@keyframes flow{to{stroke-dashoffset:-38}}@keyframes pulse{50%{opacity:.35;transform:scale(.7);transform-origin:center}}
+    </style>
+  </defs>
+  <rect width="1200" height="420" rx="24" fill="url(#bg)"/>
+  <text x="54" y="58" class="label" font-size="26">GOVERNED CLOUD OPERATIONS</text>
+  <text x="54" y="84" class="sub">Explicit identity · tenant grants · bounded evidence · auditable actions</text>
+  <path class="line" d="M244 210H355M545 210H655M845 210H956"/>
+  <circle class="dot" cx="300" cy="210" r="7"/><circle class="dot" cx="600" cy="210" r="7"/><circle class="dot" cx="900" cy="210" r="7"/>
+  <g transform="translate(54 145)"><rect class="node" width="190" height="130" rx="18"/><text x="22" y="46" class="label">ChatGPT</text><text x="22" y="76" class="sub">MCP client</text><text x="22" y="101" class="sub">operator request</text></g>
+  <g transform="translate(355 145)"><rect class="node" width="190" height="130" rx="18"/><text x="22" y="46" class="label">Entra ID</text><text x="22" y="76" class="sub">JWT validation</text><text x="22" y="101" class="sub">tenant grant</text></g>
+  <g transform="translate(655 145)"><rect class="node" width="190" height="130" rx="18"/><text x="22" y="46" class="label">MCP gateway</text><text x="22" y="76" class="sub">policy + audit</text><text x="22" y="101" class="sub">read / governed write</text></g>
+  <g transform="translate(956 100)"><rect class="node" width="190" height="90" rx="18"/><text x="22" y="40" class="label">Microsoft 365</text><text x="22" y="68" class="sub">Graph capability pack</text></g>
+  <g transform="translate(956 230)"><rect class="node" width="190" height="90" rx="18"/><text x="22" y="40" class="label">Azure</text><text x="22" y="68" class="sub">bounded preview pack</text></g>
+  <text x="54" y="370" class="sub">No implicit tenant access · no billing connector · no unbounded administration</text>
+</svg>

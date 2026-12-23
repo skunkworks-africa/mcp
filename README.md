@@ -1,23 +1,48 @@
 # Skunkworks Microsoft Cloud MCP
 
+<p align="center">
+  <img src="https://brand.skunkworks.africa/assets/product-icons/365-mcp-server/365-mcp-server-light.png" width="88" alt="Skunkworks Microsoft Cloud MCP">
+</p>
+
+<p align="center"><strong>Governed Microsoft 365 and Azure operations through MCP.</strong><br>Explicit identity. Explicit tenant grants. Bounded evidence.</p>
+
+<p align="center">
+  <a href="https://github.com/skunkworks-africa/mcp/actions"><img src="https://img.shields.io/github/actions/workflow/status/skunkworks-africa/mcp/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI status"></a>
+  <a href="https://github.com/skunkworks-africa/mcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-65e6d1?style=for-the-badge" alt="MIT license"></a>
+  <a href="capabilities.json"><img src="https://img.shields.io/badge/capabilities-governed-8e8eff?style=for-the-badge" alt="Governed capabilities"></a>
+</p>
+
+<p align="center"><img src="assets/readme-architecture.svg" alt="Architecture: ChatGPT to Entra ID to the MCP gateway, then bounded Microsoft 365 and Azure capability packs"></p>
+
 The umbrella product contains separately governed **Microsoft 365** and **Azure** capability packs. The package and repository identifiers remain unchanged for compatibility. See the machine-readable [capability registry](capabilities.json) for `available`, `preview`, `proposed` and `excluded` functions.
 
 [![Public developer preview](https://img.shields.io/badge/status-developer_preview-146a67)](https://365-mcp.skunkworks.africa/) [![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-**Public source:** https://github.com/skunkworks-africa/skunkworks-365-mcp  
+**Public source:** https://github.com/skunkworks-africa/mcp  
 **Project website:** https://365-mcp.skunkworks.africa/
 
 An independent, publicly developed Model Context Protocol (MCP) project for secure **Microsoft 365, CSP customer and licensing administration** through ChatGPT and compatible clients.
 
-> **Current status:** The protected MCP service is running in Azure with read-only Microsoft Graph service-health and licence-capacity reads for approved tenants. The [private staff dashboard](https://skunkworks-365-mcp.greengrass-4f5c56b8.southafricanorth.azurecontainerapps.io/dashboard/) has been verified with a signed-in approved account. The [public status page](https://skunkworks-365-mcp.greengrass-4f5c56b8.southafricanorth.azurecontainerapps.io/status) shows service availability only. A source checkout alone does not provision a hosted service.
+> **Current status:** The repository contains governed Microsoft Graph reads, Azure preview reads, and explicitly gated Microsoft 365 write-tool implementations. Hosted availability and tenant access remain operator-managed; a source checkout alone does not provision a hosted service.
+
+## What is in the box
+
+| Capability pack | Maturity | Scope |
+| --- | --- | --- |
+| Microsoft 365 reads | **Available** | Users, licence capacity and service health |
+| Azure reads | **Preview** | Subscriptions, VMs, instance view, CPU and cost |
+| Microsoft 365 writes | **Proposed / gated** | Dry-run, confirmation, immutable audit ID and policy grant required |
+| Billing and Partner Center | **Excluded** | No connector is present |
+
+The [capability registry](capabilities.json) is the source of truth for maturity and boundaries.
 
 ## Download
 
-Download the [complete source ZIP](https://github.com/skunkworks-africa/skunkworks-365-mcp/archive/refs/heads/main.zip), or clone:
+Download the [complete source ZIP](https://github.com/skunkworks-africa/mcp/archive/refs/heads/main.zip), or clone:
 
 ```bash
-git clone https://github.com/skunkworks-africa/skunkworks-365-mcp.git
-cd skunkworks-365-mcp
+git clone https://github.com/skunkworks-africa/mcp.git
+cd mcp
 ```
 
 ## Local development
@@ -52,7 +77,7 @@ The prototype binds to `http://127.0.0.1:3000/mcp`, validates a JWT bearer token
 | `policies_list` | `connector_unavailable` |
 | `applications_list` | `connector_unavailable` |
 
-Local development keeps Graph disabled by default. The managed deployment enables only the fixed Graph read operations for explicitly approved tenant grants, with per-grant operation scope and optional expiry. [Configure the Graph runtime](docs/GRAPH-RUNTIME.md) with a separate consented application and an assigned reader role. Partner Center, billing, policies, applications and distributor connectors remain unavailable. All tools are read-only.
+Local development keeps Graph disabled by default. The managed deployment enables only fixed operations for explicitly approved tenant grants, with per-grant operation scope and optional expiry. [Configure the Graph runtime](docs/GRAPH-RUNTIME.md) with a separate consented application and an assigned reader role. Partner Center, billing, policies, and distributor connectors remain unavailable. Write tools are disabled unless the runtime flag, grant, confirmation and audit controls all pass.
 
 ## Entra authentication and remote deployment
 
