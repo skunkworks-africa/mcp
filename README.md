@@ -1,24 +1,60 @@
 # Skunkworks Microsoft Cloud MCP
 
-The umbrella product contains separately governed **Microsoft 365** and **Azure** capability packs. The package and repository identifiers remain unchanged for compatibility. See the machine-readable [capability registry](capabilities.json) for `available`, `preview`, `proposed` and `excluded` functions.
+<p align="center">
+  <img src="https://brand.skunkworks.africa/assets/product-icons/365-mcp-server/365-mcp-server-light.png" width="88" alt="Skunkworks Microsoft Cloud MCP">
+</p>
 
-[![Public developer preview](https://img.shields.io/badge/status-developer_preview-146a67)](https://365-mcp.skunkworks.africa/) [![MIT License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+<p align="center"><strong>Governed Microsoft 365 and Azure operations through MCP.</strong><br>Explicit identity · explicit tenant grants · bounded evidence</p>
 
-**Public source:** https://github.com/skunkworks-africa/skunkworks-365-mcp  
-**Project website:** https://365-mcp.skunkworks.africa/
+<p align="center">
+  <a href="https://github.com/skunkworks-africa/mcp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/skunkworks-africa/mcp/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI status"></a>
+  <a href="https://github.com/skunkworks-africa/mcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-65e6d1?style=for-the-badge" alt="MIT license"></a>
+  <a href="capabilities.json"><img src="https://img.shields.io/badge/capabilities-governed-8e8eff?style=for-the-badge" alt="Governed capabilities"></a>
+</p>
 
-An independent, publicly developed Model Context Protocol (MCP) project for secure **Microsoft 365, CSP customer and licensing administration** through ChatGPT and compatible clients.
+> A public MCP reference implementation for securely exposing approved Microsoft cloud operations to ChatGPT and compatible clients. It is not an automatic tenant administrator and it does not grant access by itself.
 
-> **Current status:** The protected MCP service is running in Azure with read-only Microsoft Graph service-health and licence-capacity reads for approved tenants. The [private staff dashboard](https://skunkworks-365-mcp.greengrass-4f5c56b8.southafricanorth.azurecontainerapps.io/dashboard/) has been verified with a signed-in approved account. The [public status page](https://skunkworks-365-mcp.greengrass-4f5c56b8.southafricanorth.azurecontainerapps.io/status) shows service availability only. A source checkout alone does not provision a hosted service.
+## Architecture
 
-## Download
-
-Download the [complete source ZIP](https://github.com/skunkworks-africa/skunkworks-365-mcp/archive/refs/heads/main.zip), or clone:
-
-```bash
-git clone https://github.com/skunkworks-africa/skunkworks-365-mcp.git
-cd skunkworks-365-mcp
+```mermaid
+flowchart LR
+    C[ChatGPT or MCP client] --> E[Microsoft Entra ID]
+    E --> G[MCP gateway]
+    G --> P[Policy and tenant grants]
+    P --> M[Microsoft Graph]
+    P --> A[Azure capability pack]
+    G --> L[Audit and bounded response]
+    style C fill:#15154d,stroke:#8e8eff,color:#fff
+    style E fill:#15154d,stroke:#8e8eff,color:#fff
+    style G fill:#15154d,stroke:#65e6d1,color:#fff
+    style P fill:#15154d,stroke:#65e6d1,color:#fff
+    style M fill:#15154d,stroke:#ffb4a8,color:#fff
+    style A fill:#15154d,stroke:#ffb4a8,color:#fff
+    style L fill:#15154d,stroke:#65e6d1,color:#fff
 ```
+
+## Current capability map
+
+| Pack | Status | Scope |
+| --- | --- | --- |
+| Microsoft 365 reads | **Available** | Users, licence capacity and service health |
+| Azure reads | **Preview** | Subscriptions, VMs, instance view, CPU and cost |
+| Microsoft 365 writes | **Proposed / gated** | Dry-run, confirmation, immutable audit ID and policy grant |
+| Billing and Partner Center | **Excluded** | No connector is present |
+
+The [capability registry](capabilities.json) is the source of truth for maturity and boundaries.
+
+## Security model
+
+Every protected request is checked through:
+
+1. Entra token signature, issuer, audience, expiry and delegated scope
+2. Verified caller identity
+3. Explicit tenant grant and operation scope
+4. Bounded provider request and projected response
+5. Audit event without token or customer-secret material
+
+Write operations are disabled unless the runtime, grant, confirmation, audit and safety controls all pass. Unbounded administration, implicit tenant access, billing actions and credential exchange are outside the product boundary.
 
 ## Local development
 
@@ -28,48 +64,45 @@ Requires **Node.js 24+**.
 npm ci --ignore-scripts
 cp .env.example .env
 cp access-registry.example.json access-registry.json
-# Edit the four example settings to match a JWT issuer you control.
-# Load your .env variables in your shell (or with your preferred secret manager).
+# Configure only fictional/example values for local development.
 npm run build
 npm test
 npm start
 ```
 
-The prototype binds to `http://127.0.0.1:3000/mcp`, validates a JWT bearer token with configured issuer/audience/JWKS and checks tenant grants on the server. Example values are deliberately nonfunctional. Never expose the starter directly to the internet.
+The starter binds to `http://127.0.0.1:3000/mcp`. Graph is disabled by default. Never expose a local starter directly to the internet.
 
-### Available tool names
+## Tool surface
 
 | Tool | Behavior |
 | --- | --- |
-| `tenants_list_authorized` | Lists locally configured tenant IDs for the verified principal |
-| `users_list` | Bounded Graph user page when configured; otherwise `connector_unavailable` |
-| `users_get` | Read one user by object UUID |
-| `licenses_capacity` | Graph subscribed SKU capacity; never billing data |
+| `tenants_list_authorized` | Lists configured tenant IDs for the verified principal |
+| `users_list` / `users_get` | Bounded Microsoft Graph user reads |
+| `licenses_capacity` | Subscribed SKU capacity; never billing data |
 | `service_health` | Microsoft 365 subscribed-service health |
-| `subscriptions_list` | `connector_unavailable` |
-| `billing_records` | `connector_unavailable` |
-| `gdap_relationships` | `connector_unavailable` |
-| `policies_list` | `connector_unavailable` |
-| `applications_list` | `connector_unavailable` |
+| `subscriptions_list` | Azure subscription read when configured; otherwise unavailable |
+| `applications_list` | Graph application read when configured; otherwise unavailable |
+| `billing_records`, `gdap_relationships`, `policies_list` | Explicitly unavailable connectors |
 
-Local development keeps Graph disabled by default. The managed deployment enables only the fixed Graph read operations for explicitly approved tenant grants, with per-grant operation scope and optional expiry. [Configure the Graph runtime](docs/GRAPH-RUNTIME.md) with a separate consented application and an assigned reader role. Partner Center, billing, policies, applications and distributor connectors remain unavailable. All tools are read-only.
+## Documentation
 
-## Entra authentication and remote deployment
-
-See the [Entra identity and OAuth setup guide](docs/AUTHENTICATION.md), [Graph runtime and deployment configuration](docs/GRAPH-RUNTIME.md) and [remote deployment runbook](docs/DEPLOYMENT.md). Graph mode validates token signature, home tenant, v2 audience, expiration, delegated scope, reader role and explicit customer-tenant grants. Registration and hosting are operator-managed. Never paste private tenant IDs or credentials in public issues or GitHub source.
+- [Architecture](ARCHITECTURE.md)
+- [Security](SECURITY.md)
+- [Entra authentication](docs/AUTHENTICATION.md)
+- [Graph runtime](docs/GRAPH-RUNTIME.md)
+- [Deployment runbook](docs/DEPLOYMENT.md)
+- [Roadmap](ROADMAP.md)
+- [Contributing](CONTRIBUTING.md)
+- [Capability registry](capabilities.json)
 
 ## Connecting to ChatGPT
 
-ChatGPT on the web supports custom MCP servers through **Plugins → + → Add custom MCP server**, subject to plan and workspace permissions. Enter the **actual HTTPS MCP endpoint** supplied by the operator, configure the appropriate OAuth security, review tool scopes and install the plugin. The project website URL is **not** an MCP endpoint. The hosted runtime is protected and read-only; a source checkout alone does not provision a service.
+Use the actual HTTPS MCP endpoint supplied by the operator and configure the matching OAuth security. The project website is not an MCP endpoint. Access remains subject to tenant grants, workspace permissions and the hosted runtime configuration.
 
-Official instructions: [Connecting custom MCP servers in ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
+Official guide: [Connecting custom MCP servers in ChatGPT](https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt).
 
-## CSP integration limitations
+## Boundaries and responsible use
 
-**Microsoft does not support Partner Center API access for indirect resellers.** Eligible partner-role access, Microsoft Graph delegated tenant access, distributor API authorization and customer billing access are separate concerns. [Microsoft documentation](https://learn.microsoft.com/en-us/partner-center/developer/get-started).
-
-See [ARCHITECTURE.md](ARCHITECTURE.md), [SECURITY.md](SECURITY.md), [ROADMAP.md](ROADMAP.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
-
-**Public code, private credentials.** Never submit access tokens, production tenant identifiers, customer data, invoice records or confidential contracts.
+Partner Center, billing, policy and distributor integrations are separate concerns and are not implied by Microsoft Graph access. Never commit access tokens, client secrets, private keys, production tenant identifiers, customer data or confidential contracts.
 
 MIT licensed. Independently developed by Skunkworks Africa. Not affiliated with Microsoft or OpenAI.
