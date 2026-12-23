@@ -11,7 +11,6 @@ type AuthContext = Principal & { tenantId: string };
 type HandlerDeps = {
   authenticate: (authorization: string) => Promise<AuthContext | null>;
   clientForRequest: (context: AuthContext, authorization: string) => Promise<Pick<ArmClient, 'listVirtualMachines' | 'getVirtualMachineStatus' | 'getVirtualMachineCpuMetrics' | 'getSubscriptionCost'>>;
-  listGrantedSubscriptions?: (principal: Principal, verifiedTenantId: string) => Promise<{ subscriptions: { subscriptionId: string; operations: string[] }[]; incomplete: boolean }>;
 };
 type JsonObject = Record<string, unknown>;
 type Response = { status: 200 | 202 | 401; body: JsonObject | null };

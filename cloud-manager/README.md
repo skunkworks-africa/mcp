@@ -61,8 +61,6 @@ Every successful demo response carries `X-Cloud-Manager-Demo: synthetic-data-onl
 
 See [staging setup](docs/staging-setup.md) for the separate Entra registration, explicit grant configuration and validation steps. The configured local host uses plaintext HTTP and may only be used with isolated test identities and test subscriptions. Never tunnel, proxy or expose it publicly, and do not use production credentials. It does not provision Azure resources or provide an external ChatGPT connection.
 
-Run `node src/preflight.ts` with the intended local configuration to check its format without network access or printing configuration values. Exit code 1 means local configuration is invalid; exit code 2 means the local configuration is valid but remote staging remains blocked. A successful format check does not validate Microsoft sign-in, permissions or deployment readiness.
-
 ## Before public release
 
 - Configure and verify customer-specific Microsoft Entra sign-in, consent and delegated Azure access.
