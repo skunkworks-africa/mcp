@@ -1,8 +1,8 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
-  authorizedTenants, readTenant, tenantIdSchema, TenantAccessDenied, readOperations,
-  type Principal, type Grants, type Adapter, type Operation, type ReadOptions
+  authorizedTenants, readTenant, tenantIdSchema, TenantAccessDenied, readOperations, writeOperations, writeOperationSchema,
+  type Principal, type Grants, type Adapter, type Operation, type ReadOptions, type WriteRequest
 } from './domain.js';
 
 export function makeServer(principal: Principal, grants: Grants, adapter: Adapter, requiredScope?: string) {
@@ -53,6 +53,24 @@ export function makeServer(principal: Principal, grants: Grants, adapter: Adapte
         if (error instanceof TenantAccessDenied) return result({ status: 'access_denied', message: error.message }, true);
         return result({ status: 'internal_error', message: 'Provider read failed; contact the service operator.' }, true);
       }
+    });
+  }
+  for (const operation of writeOperations) {
+    server.registerTool(operation.replace('.', '_'), {
+      description: `Governed Microsoft Graph write: ${operation}. Requires an explicit tenant grant, confirmation and audit ID.`,
+      inputSchema: z.object({
+        tenantId: tenantIdSchema,
+        auditId: z.string().min(8).max(128).regex(/^[A-Za-z0-9._:-]+$/),
+        confirmation: z.literal('confirmed'),
+        payload: z.record(z.string(), z.unknown())
+      }).strict(), annotations: { ...annotations, readOnlyHint: false, destructiveHint: false, idempotentHint: false }, ...security
+    }, async ({ tenantId, auditId, confirmation, payload }) => {
+      try {
+        const grant = authorizedTenants(principal, grants).find(t => t.id.toLowerCase() === tenantId.toLowerCase());
+        if (!grant || (grant.operations && !grant.operations.includes(operation))) return result({ status: 'access_denied', message: 'Write operation is not granted for this tenant.' }, true);
+        if (!adapter.write) return result({ status: 'connector_unavailable', message: 'Microsoft Graph write connector is disabled.' }, true);
+        return result(await adapter.write(operation, tenantId, { auditId, confirmation, payload } as WriteRequest));
+      } catch { return result({ status: 'internal_error', message: 'Provider write failed; contact the service operator.' }, true); }
     });
   }
   return server;

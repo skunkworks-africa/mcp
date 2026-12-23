@@ -6,7 +6,7 @@ import { authConfig, jwtVerifier } from './auth.js';
 import { grantsSchema, UnavailableAdapter } from './domain.js';
 import { makeHttpApplication } from './http.js';
 import { remoteConfig } from './remote.js';
-import { GraphReadAdapter, graphTokenProvider } from './graph.js';
+import { GraphWriteAdapter, graphTokenProvider } from './graph.js';
 
 import { dataverseConfig, DataverseProbe, dataverseTokenProvider } from './dataverse.js';
 
@@ -20,13 +20,14 @@ if (!process.env.MCP_ACCESS_REGISTRY && !process.env.MCP_ACCESS_REGISTRY_JSON) t
 if (process.env.MCP_ACCESS_REGISTRY && process.env.MCP_ACCESS_REGISTRY_JSON) throw new Error('Use one access registry source');
 const grants = grantsSchema.parse(JSON.parse(process.env.MCP_ACCESS_REGISTRY_JSON ?? await readFile(process.env.MCP_ACCESS_REGISTRY!, 'utf8')));
 const graphEnabled = process.env.GRAPH_ENABLED === 'true';
+const graphWritesEnabled = process.env.GRAPH_WRITES_ENABLED === 'true';
 if (process.env.GRAPH_ENABLED && !['true','false'].includes(process.env.GRAPH_ENABLED)) throw new Error('Invalid GRAPH_ENABLED');
 if (graphEnabled && (!config.entraTenantId || config.requiredRole !== 'M365.Read' || !config.requiredScope)) {
   throw new Error('Graph requires home-tenant Entra validation, M365.Read role and delegated scope');
 }
 const graphTenants = new Set(grants.flatMap(grant => grant.tenants.map(tenant => tenant.id.toLowerCase())));
 const adapter = graphEnabled
-  ? new GraphReadAdapter(graphTokenProvider(process.env, graphTenants), graphTenants)
+  ? new GraphWriteAdapter(graphTokenProvider(process.env, graphTenants), graphTenants, graphWritesEnabled)
   : new UnavailableAdapter();
 const port = Number(process.env.PORT ?? 3000);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) {
