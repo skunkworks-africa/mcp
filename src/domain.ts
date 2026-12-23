@@ -7,11 +7,17 @@ export const operationSchema = z.enum([
   'policies.list', 'applications.list'
 ]);
 export const readOperations = operationSchema.options;
+export const writeOperationSchema = z.enum([
+  'applications.create', 'applications.appRoles.write',
+  'servicePrincipals.create', 'servicePrincipals.appRoleAssignments.write'
+]);
+export const writeOperations = writeOperationSchema.options;
+export const allOperations = [...readOperations, ...writeOperations] as const;
 const tenantGrantSchema = z.object({
   id: tenantIdSchema,
   name: z.string().min(1),
   status: z.enum(['active', 'suspended', 'revoked']).optional(),
-  operations: z.array(operationSchema).min(1).max(readOperations.length).optional(),
+  operations: z.array(z.enum(allOperations)).min(1).max(allOperations.length).optional(),
   expiresAt: z.iso.datetime({ offset: true }).optional(),
   consent: z.object({
     consentId: z.uuid(), termsVersion: z.string().min(1).max(64),
@@ -32,9 +38,11 @@ export interface Principal { issuer: string; subject: string; objectId?: string 
 export type Operation = z.infer<typeof operationSchema>;
 
 export interface ReadOptions { limit?: number; cursor?: string; userId?: string }
+export interface WriteRequest { auditId: string; confirmation: 'confirmed'; payload: Record<string, unknown> }
 
 export interface Adapter {
   read(operation: Operation, tenantId: string, options?: ReadOptions): Promise<unknown>
+  write?(operation: z.infer<typeof writeOperationSchema>, tenantId: string, request: WriteRequest): Promise<unknown>
 }
 
 export class UnavailableAdapter implements Adapter {

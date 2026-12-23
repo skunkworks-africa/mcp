@@ -1,5 +1,5 @@
 import { ClientAssertionCredential, ClientCertificateCredential, ManagedIdentityCredential } from '@azure/identity';
-import { tenantIdSchema, UnavailableAdapter, type Adapter, type Operation, type ReadOptions } from './domain.js';
+import { tenantIdSchema, UnavailableAdapter, type Adapter, type Operation, type ReadOptions, type WriteRequest, writeOperationSchema } from './domain.js';
 
 export type GraphToken = (tenantId: string) => Promise<string>;
 const graphOrigin = 'https://graph.microsoft.com';
@@ -40,7 +40,7 @@ export class GraphReadError extends Error {
 
 export class GraphReadAdapter implements Adapter {
   private readonly unavailable = new UnavailableAdapter();
-  constructor(private token: GraphToken, private allowedTenants: Set<string>, private request: typeof fetch = fetch) {}
+  constructor(protected token: GraphToken, protected allowedTenants: Set<string>, protected request: typeof fetch = fetch) {}
 
   async read(operation: Operation, tenantId: string, options: ReadOptions = {}) {
     const tenant = tenantIdSchema.parse(tenantId).toLowerCase();
@@ -53,7 +53,9 @@ export class GraphReadAdapter implements Adapter {
     switch (operation) {
       case 'users.list': path = '/v1.0/users'; query.set('$select', userFields); query.set('$top', String(limit)); break;
       case 'users.get': path = '/v1.0/users/' + tenantIdSchema.parse(options.userId); query.set('$select', userFields); break;
-      case 'licenses.capacity': path = '/v1.0/subscribedSkus'; query.set('$select', 'skuId,skuPartNumber,capabilityStatus,consumedUnits,prepaidUnits'); break;
+      case 'licenses.capacity':
+      case 'subscriptions.list': path = '/v1.0/subscribedSkus'; query.set('$select', 'skuId,skuPartNumber,capabilityStatus,consumedUnits,prepaidUnits'); break;
+      case 'applications.list': path = '/v1.0/applications'; query.set('$select', 'id,appId,displayName,signInAudience,createdDateTime,api,appRoles'); query.set('$top', String(limit)); break;
       case 'service.health': path = '/v1.0/admin/serviceAnnouncement/healthOverviews'; query.set('$select', 'id,service,status'); break;
       default: return this.unavailable.read(operation, tenant);
     }
@@ -79,9 +81,11 @@ export class GraphReadAdapter implements Adapter {
       if (!nextCursor || nextCursor.length > 8192) throw new Error('Unsupported Graph pagination cursor');
     }
     // Explicit projection avoids returning accidentally expanded profile properties or provider links.
-    const fields = operation === 'licenses.capacity'
+    const fields = (operation === 'licenses.capacity' || operation === 'subscriptions.list')
       ? ['skuId','skuPartNumber','capabilityStatus','consumedUnits','prepaidUnits']
-      : operation === 'service.health' ? ['id','service','status'] : userFields.split(',');
+      : operation === 'service.health' ? ['id','service','status']
+      : operation === 'applications.list' ? ['id','appId','displayName','signInAudience','createdDateTime','api','appRoles']
+      : userFields.split(',');
     const project = (row: unknown) => {
       if (!row || typeof row !== 'object' || Array.isArray(row)) throw new Error('Invalid Graph response');
       const record = row as Record<string, unknown>;
@@ -92,7 +96,37 @@ export class GraphReadAdapter implements Adapter {
       status: 'ok', source: 'microsoft_graph', liveData: true, tenantId: tenant, operation,
       fetchedAt: new Date().toISOString(),
       ...(operation === 'users.get' ? { user: project(data) } : { items: (data.value as unknown[]).map(project), nextCursor: nextCursor ?? null }),
-      ...(operation === 'licenses.capacity' ? { billingData: false } : {})
+      ...((operation === 'licenses.capacity' || operation === 'subscriptions.list') ? { billingData: false } : {})
     };
+  }
+}
+
+export class GraphWriteAdapter extends GraphReadAdapter {
+  constructor(token: GraphToken, allowedTenants: Set<string>, private readonly writesEnabled: boolean, request: typeof fetch = fetch) {
+    super(token, allowedTenants, request);
+  }
+  async write(operation: typeof writeOperationSchema._output, tenantId: string, request: WriteRequest) {
+    if (!this.writesEnabled) throw new Error('Graph writes are disabled');
+    if (request.confirmation !== 'confirmed' || !/^[A-Za-z0-9._:-]{8,128}$/.test(request.auditId)) throw new Error('Explicit confirmation and audit ID are required');
+    const tenant = tenantIdSchema.parse(tenantId).toLowerCase();
+    const paths: Record<string,string> = {
+      'applications.create': '/v1.0/applications',
+      'applications.appRoles.write': '/v1.0/applications/' + tenantIdSchema.parse(String(request.payload.applicationId)),
+      'servicePrincipals.create': '/v1.0/servicePrincipals',
+      'servicePrincipals.appRoleAssignments.write': '/v1.0/servicePrincipals/' + tenantIdSchema.parse(String(request.payload.servicePrincipalId)) + '/appRoleAssignedTo'
+    };
+    const payload = { ...request.payload };
+    delete payload.applicationId; delete payload.servicePrincipalId;
+    const path = paths[operation];
+    if (!path) throw new Error('Unsupported Graph write operation');
+    const method = operation === 'applications.appRoles.write' ? 'PATCH' : 'POST';
+    const response = await this.requestGraph(tenant, path, payload, method);
+    return { status: 'ok', source: 'microsoft_graph', liveData: true, tenantId: tenant, operation, auditId: request.auditId, result: response };
+  }
+  private async requestGraph(tenant: string, path: string, payload: Record<string, unknown>, method: 'POST' | 'PATCH') {
+    const bearer = await this.token(tenant);
+    const response = await this.request(new URL(path, graphOrigin), { method, headers: { Authorization: `Bearer ${bearer}`, Accept: 'application/json', 'Content-Type': 'application/json' }, body: JSON.stringify(payload), redirect: 'error', signal: AbortSignal.timeout(15_000) });
+    if (!response.ok) { await response.body?.cancel(); throw new GraphReadError(response.status); }
+    return response.json();
   }
 }

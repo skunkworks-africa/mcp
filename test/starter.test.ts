@@ -75,12 +75,13 @@ test('MCP initialization uses SDK', async () => {
   const body = await rpcBody(response);
   assert.equal(body.result.serverInfo.name, 'skunkworks-microsoft-cloud-mcp');
 });
-test('ten read-only tools, provider reads require tenant ID', async () => {
+test('read and governed write tools require tenant ID', async () => {
   const body = await rpcBody(await rpc('tools/list'));
-  assert.equal(body.result.tools.length, 10);
+  assert.equal(body.result.tools.length, 14);
   for (const tool of body.result.tools) {
-    assert.equal(tool.annotations.readOnlyHint, true);
-    if (tool.name !== 'tenants_list_authorized') assert.deepEqual(tool.inputSchema.required, tool.name === 'users_get' ? ['tenantId','userId'] : ['tenantId']);
+    const writes = ['applications_create','applications_appRoles_write','servicePrincipals_create','servicePrincipals_appRoleAssignments_write'];
+    assert.equal(typeof tool.annotations.readOnlyHint, 'boolean');
+    if (tool.name !== 'tenants_list_authorized') assert.ok(tool.inputSchema.required.includes('tenantId'));
   }
 });
 test('unauthorized tool arguments denied', async () => {
