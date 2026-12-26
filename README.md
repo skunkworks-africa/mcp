@@ -4,57 +4,46 @@
   <img src="https://brand.skunkworks.africa/assets/product-icons/365-mcp-server/365-mcp-server-light.png" width="88" alt="Skunkworks Microsoft Cloud MCP">
 </p>
 
-<p align="center"><strong>Governed Microsoft 365 and Azure operations through MCP.</strong><br>Explicit identity · explicit tenant grants · bounded evidence</p>
+<p align="center"><strong>Governed Microsoft 365 and Azure operations through MCP.</strong><br>Explicit identity. Explicit tenant grants. Bounded evidence.</p>
 
 <p align="center">
-  <a href="https://github.com/skunkworks-africa/mcp/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/skunkworks-africa/mcp/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI status"></a>
+  <a href="https://github.com/skunkworks-africa/mcp/actions"><img src="https://img.shields.io/github/actions/workflow/status/skunkworks-africa/mcp/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI status"></a>
   <a href="https://github.com/skunkworks-africa/mcp/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-65e6d1?style=for-the-badge" alt="MIT license"></a>
   <a href="capabilities.json"><img src="https://img.shields.io/badge/capabilities-governed-8e8eff?style=for-the-badge" alt="Governed capabilities"></a>
 </p>
 
-> A public MCP reference implementation for securely exposing approved Microsoft cloud operations to ChatGPT and compatible clients. It is not an automatic tenant administrator and it does not grant access by itself.
+<p align="center"><img src="assets/readme-architecture.svg" alt="Architecture: ChatGPT to Entra ID to the MCP gateway, then bounded Microsoft 365 and Azure capability packs"></p>
 
-## Architecture
-
-```mermaid
-flowchart LR
-    C[ChatGPT or MCP client] --> E[Microsoft Entra ID]
-    E --> G[MCP gateway]
-    G --> P[Policy and tenant grants]
-    P --> M[Microsoft Graph]
-    P --> A[Azure capability pack]
-    G --> L[Audit and bounded response]
-    style C fill:#15154d,stroke:#8e8eff,color:#fff
-    style E fill:#15154d,stroke:#8e8eff,color:#fff
-    style G fill:#15154d,stroke:#65e6d1,color:#fff
-    style P fill:#15154d,stroke:#65e6d1,color:#fff
-    style M fill:#15154d,stroke:#ffb4a8,color:#fff
-    style A fill:#15154d,stroke:#ffb4a8,color:#fff
-    style L fill:#15154d,stroke:#65e6d1,color:#fff
-```
+The umbrella product contains separately governed **Microsoft 365** and **Azure** capability packs. The package and repository identifiers remain unchanged for compatibility. See the machine-readable [capability registry](capabilities.json) for `available`, `preview`, `proposed` and `excluded` functions.
 
 ## Current capability map
 
-| Pack | Status | Scope |
+**Public source:** https://github.com/skunkworks-africa/mcp  
+**Project website:** https://365-mcp.skunkworks.africa/
+
+The [capability registry](capabilities.json) is the source of truth for maturity and boundaries.
+
+> **Current status:** The repository contains governed Microsoft Graph reads, Azure preview reads, and explicitly gated Microsoft 365 write-tool implementations. Hosted availability and tenant access remain operator-managed; a source checkout alone does not provision a hosted service.
+
+## What is in the box
+
+| Capability pack | Maturity | Scope |
 | --- | --- | --- |
 | Microsoft 365 reads | **Available** | Users, licence capacity and service health |
 | Azure reads | **Preview** | Subscriptions, VMs, instance view, CPU and cost |
-| Microsoft 365 writes | **Proposed / gated** | Dry-run, confirmation, immutable audit ID and policy grant |
+| Microsoft 365 writes | **Proposed / gated** | Dry-run, confirmation, immutable audit ID and policy grant required |
 | Billing and Partner Center | **Excluded** | No connector is present |
 
 The [capability registry](capabilities.json) is the source of truth for maturity and boundaries.
 
-## Security model
-
 Every protected request is checked through:
 
-1. Entra token signature, issuer, audience, expiry and delegated scope
-2. Verified caller identity
-3. Explicit tenant grant and operation scope
-4. Bounded provider request and projected response
-5. Audit event without token or customer-secret material
+Download the [complete source ZIP](https://github.com/skunkworks-africa/mcp/archive/refs/heads/main.zip), or clone:
 
-Write operations are disabled unless the runtime, grant, confirmation, audit and safety controls all pass. Unbounded administration, implicit tenant access, billing actions and credential exchange are outside the product boundary.
+```bash
+git clone https://github.com/skunkworks-africa/mcp.git
+cd mcp
+```
 
 ## Local development
 
@@ -84,7 +73,7 @@ The starter binds to `http://127.0.0.1:3000/mcp`. Graph is disabled by default. 
 | `applications_list` | Graph application read when configured; otherwise unavailable |
 | `billing_records`, `gdap_relationships`, `policies_list` | Explicitly unavailable connectors |
 
-## Documentation
+Local development keeps Graph disabled by default. The managed deployment enables only fixed operations for explicitly approved tenant grants, with per-grant operation scope and optional expiry. [Configure the Graph runtime](docs/GRAPH-RUNTIME.md) with a separate consented application and an assigned reader role. Partner Center, billing, policies, and distributor connectors remain unavailable. Write tools are disabled unless the runtime flag, grant, confirmation and audit controls all pass.
 
 - [Architecture](ARCHITECTURE.md)
 - [Security](SECURITY.md)
